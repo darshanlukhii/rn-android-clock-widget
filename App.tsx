@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StatusBar,
   StyleSheet,
@@ -11,6 +11,7 @@ import {
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { requestWidgetUpdate } from 'react-native-android-widget';
 import { LiveClockWidget } from './src/widgets/liveClockWidget';
+import { reloadiOSWidget } from './src/nativeModules/liveClockBridge';
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
@@ -65,48 +66,47 @@ function AppContent() {
   }, []);
 
   const handleSyncWidget = async () => {
-    if (Platform.OS !== 'android') {
-      Alert.alert('Android Only', 'Home screen widgets are only supported on Android.');
-      return;
-    }
-
     setSyncing(true);
     try {
-      await requestWidgetUpdate({
-        widgetName: 'LiveClock',
-        renderWidget: () => (
-          <LiveClockWidget
-            time={clockData.time}
-            period={clockData.period}
-            date={clockData.date}
-            day={clockData.day}
-          />
-        ),
-        widgetNotFound: () => {
-          Alert.alert(
-            'Widget Not Added',
-            'Long-press your home screen → Widgets → find "LiveClock Widget" and add it.',
-          );
-        },
-      });
+      if (Platform.OS === 'android') {
+        await requestWidgetUpdate({
+          widgetName: 'LiveClock',
+          renderWidget: () => (
+            <LiveClockWidget
+              time={clockData.time}
+              period={clockData.period}
+              date={clockData.date}
+              day={clockData.day}
+            />
+          ),
+          widgetNotFound: () => {
+            Alert.alert(
+              'Widget Not Added',
+              'Long-press home screen → Widgets → add "LiveClock Widget".',
+            );
+          },
+        });
+      } else if (Platform.OS === 'ios') {
+        // iOS widget auto-updates via TimelineProvider
+        // This just triggers a manual reload
+        reloadiOSWidget();
+        Alert.alert('Synced', 'iOS widget reloaded successfully!');
+      }
     } catch (error) {
       console.error('Widget sync failed:', error);
-      Alert.alert('Sync Failed', 'Could not update the widget. Please try again.');
+      Alert.alert('Sync Failed', 'Could not update the widget.');
     } finally {
       setSyncing(false);
     }
   };
 
-  const containerStyle = useMemo(
-    () => [styles.container, getSafeAreaPaddingTop(insets.top)],
-    [insets.top],
-  );
-
   return (
-    <View style={containerStyle}>
+    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
 
       <Text style={styles.headerTitle}>rn-android-clock-widget</Text>
-      <Text style={styles.headerSub}>Live Clock Home Screen Widget</Text>
+      <Text style={styles.headerSub}>
+        {Platform.OS === 'ios' ? 'iOS' : 'Android'} Live Clock Widget
+      </Text>
 
       {/* Clock Card */}
       <View style={styles.clockCard}>
@@ -134,7 +134,10 @@ function AppContent() {
       </TouchableOpacity>
 
       <Text style={styles.note}>
-        Widget auto-updates every minute via AlarmManager.{'\n'}
+        {Platform.OS === 'ios'
+          ? 'iOS widget auto-updates every minute via WidgetKit TimelineProvider.'
+          : 'Android widget auto-updates every minute via AlarmManager.'
+        }{'\n'}
         Tap above to force an instant sync.
       </Text>
 
@@ -143,12 +146,6 @@ function AppContent() {
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-
-const SAFE_AREA_TOP_EXTRA = 16;
-
-function getSafeAreaPaddingTop(topInset: number) {
-  return { paddingTop: topInset + SAFE_AREA_TOP_EXTRA };
-}
 
 const styles = StyleSheet.create({
   container: {

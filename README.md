@@ -1,86 +1,113 @@
-<<<<<<< HEAD
-# rn-android-clock-widget
-A real-time live clock Android home screen widget built with React Native.
-=======
-# React Native Android Clock Widget
+# widgetDemo — Live clock widgets (Android & iOS)
 
-A real-time live clock home screen widget built with React Native and [`react-native-android-widget`](https://github.com/sAleksovski/react-native-android-widget).
+React Native app with a **live clock preview** and **platform home-screen widgets**. Android uses [`react-native-android-widget`](https://github.com/sAleksovski/react-native-android-widget) so the widget UI is built in React; iOS uses a **WidgetKit + SwiftUI** extension (`liveClockWidget`), separate from the RN bundle.
+
+| | Android | iOS |
+|--|---------|-----|
+| **Widget stack** | React Native → remote views | Native SwiftUI |
+| **Main app** | RN 0.84 | same |
 
 ## Preview
 
-| App Screen | Home Screen Widget |
-|---|---|
-| Live clock updates every second | Widget updates every minute |
+| In-app screen | Home screen |
+|---------------|------------|
+| Clock updates every second | Android: RN-rendered widget; iOS: SwiftUI timeline |
 
 ## Features
 
-- Live clock & date on Android home screen
-- Auto-updates every minute via AlarmManager
-- Force sync from inside the app
-- Gradient dark UI (navy + purple)
-- Fully written in React Native + TypeScript
+- **Android**: `LiveClockWidget` (`src/widgets/liveClockWidget.tsx`), minute-based updates via `AlarmManager`, boot restore via `BootReceiver`, optional **Sync** from the app.
+- **iOS**: WidgetKit `liveClockWidget` target; system-driven timeline; **Sync** calls into native `LiveClockModule.reloadWidget` when implemented.
+- Shared **dark / purple** styling on Android; iOS widget UI is defined in `ios/liveClockWidget/liveClockWidget.swift`.
 
-## Tech Stack
+## Requirements
 
-- React Native 0.76+
-- TypeScript
-- react-native-android-widget
-- react-native-safe-area-context
+- **Node** ≥ 22.11 ([`package.json`](./package.json) `engines`)
+- **Android**: SDK as required by RN 0.84, device or emulator API 24+
+- **iOS**: Xcode with Widget Extension capability; iOS version supported by your WidgetKit target
 
-## Getting Started
+## Getting started
 
-### 1. Clone the repo
+### 1. Clone
+
 ```bash
-git clone https://github.com/YOUR_USERNAME/react-native-android-clock-widget.git
-cd react-native-android-clock-widget
+git clone https://github.com/<YOUR_GITHUB_USER_OR_ORG>/widgetDemo.git
+cd widgetDemo
 ```
 
-### 2. Install dependencies
+Replace the URL with your published repository.
+
+### 2. Install
+
 ```bash
 yarn install
-# or
-npm install
+# or: npm install
 ```
 
-### 3. Clean build and run
+### 3. Run Android
+
 ```bash
-cd android && ./gradlew clean && cd ..
 npx react-native run-android
 ```
 
-### 4. Add widget to home screen
+**Add the widget:** long-press home screen → **Widgets** → **LiveClock Widget** (label from `AndroidManifest.xml`).
 
-1. Long-press your Android home screen
-2. Tap **Widgets**
-3. Find **"Live Clock Widget"**
-4. Drag it to your home screen
+### 4. Run iOS
 
-## Project Structure
+```bash
+cd ios && pod install && cd ..
+npx react-native run-ios
 ```
+
+**Add the widget:** long-press home screen → **Edit Home Screen** → **+** → search for **My Widget** (or whatever you set in `configurationDisplayName` inside `ios/liveClockWidget/liveClockWidget.swift`).
+
+## Project structure
+
+```
+├── App.tsx                      # Main UI, platform widget sync
+├── index.js                     # App registration + Android widget task handler
+├── widgetTaskHandler.tsx        # Android: WIDGET_* actions → render LiveClockWidget
 ├── src/
 │   ├── widgets/
-│   │   └── HelloWidget.tsx        # Widget UI component
-│   └── widgetTaskHandler.tsx      # Handles widget lifecycle events
-├── android/
-│   └── app/src/main/
-│       ├── java/com/widgetdemo/
-│       │   └── HelloWidgetProvider.kt   # Native AlarmManager clock
-│       ├── res/xml/
-│       │   └── hello_widget_provider.xml
-│       └── res/layout/
-│           └── rn_widget_init_layout.xml
-├── App.tsx                         # Main app screen
-└── index.js                        # Entry point + widget registration
+│   │   └── liveClockWidget.tsx  # Android widget RN tree (FlexWidget / TextWidget)
+│   └── nativeModules/
+│       └── liveClockBridge.ts   # iOS: reloadWidget bridge (optional)
+├── android/app/src/main/
+│   ├── AndroidManifest.xml      # LiveClockProvider, BootReceiver, RN widget service
+│   ├── java/com/widgetdemo/
+│   │   ├── LiveClockProvider.kt # AlarmManager + RNWidgetProvider subclass
+│   │   └── BootReceiver.kt      # Reschedule alarm after reboot
+│   └── res/
+│       ├── xml/live_clock_provider.xml
+│       └── layout/rn_widget_init_layout.xml
+└── ios/
+    ├── liveClockWidget/         # WidgetKit extension (Swift)
+    └── widgetDemo/              # RN host app
 ```
 
-## How It Works
+## How it works (short)
 
-1. `HelloWidgetProvider.kt` starts an `AlarmManager` that fires every 60 seconds
-2. Each alarm triggers `widgetTaskHandler.tsx` via the library's task system
-3. The handler reads the current time and re-renders `HelloWidget.tsx`
-4. The widget on the home screen updates automatically
+1. **Android**: `LiveClockProvider` schedules `AlarmManager` work; updates trigger the library background task, which runs `widgetTaskHandler` and re-renders `LiveClockWidget`.
+2. **iOS**: `TimelineProvider` in `liveClockWidget.swift` builds a `Timeline`; SwiftUI draws the widget. It is **not** rendered from the JavaScript bundle.
+3. **App**: [`App.tsx`](./App.tsx) refreshes the on-screen clock every second and uses **Sync to Home Screen Widget**: `requestWidgetUpdate` on Android, `reloadiOSWidget()` on iOS when the native module is present.
+
+## Scripts
+
+| Command | Purpose |
+|---------|---------|
+| `yarn start` | Metro bundler |
+| `yarn android` | Run Android app |
+| `yarn ios` | Run iOS app |
+| `yarn lint` | ESLint |
+| `yarn test` | Jest |
+
+## Tech stack
+
+- React 19 / React Native 0.84
+- TypeScript
+- `react-native-android-widget`
+- `react-native-safe-area-context`
+- iOS: WidgetKit, SwiftUI
 
 ## License
 
 MIT
->>>>>>> 05e772e (feat: add react native android live clock widget)

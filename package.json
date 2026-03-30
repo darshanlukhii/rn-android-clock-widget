@@ -2,6 +2,7 @@
   "name": "widgetDemo",
   "version": "0.0.1",
   "private": true,
+  "description": "React Native live clock demo: Android home-screen widget (RN) + iOS WidgetKit extension (Swift).",
   "scripts": {
     "android": "react-native run-android",
     "ios": "react-native run-ios",
